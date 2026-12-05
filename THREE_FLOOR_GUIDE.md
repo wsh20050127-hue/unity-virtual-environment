@@ -23,7 +23,7 @@ Unity 6000.3.1f1 / URP。用 Unity Hub 打开本项目根目录，等待资源�
 
 ## 每位成员的操作
 
-1. 拉取分支后打开自己负责的工作场景。
+1. 拉取最新 `main`，建立自己的工作分支后打开自己负责的工作场景。
 2. 在 Project 中双击自己的 `FloorN.prefab`，进入 Prefab Mode。
 3. 在 `Decorate_This_Floor` 下添加本层家具和装饰，保存 Prefab。若直接在工作场景修改 Prefab 实例，必须用 Overrides → Apply 将改动应用到自己的 Prefab；仅保存工作场景不会更新整合场景。
 4. 将本层新增材质、模型和贴图放在自己的 `FloorN` 文件夹中。
