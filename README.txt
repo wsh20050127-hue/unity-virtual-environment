@@ -2,7 +2,7 @@ Unity 虚拟环境小组作业
 
 当前状态
 CozyCafe 咖啡店项目，使用 Unity 6000.3.1f1 和 URP。
-当前只包含初始场景和协作结构，尚未制作咖啡店模型。
+已添加三层咖啡馆空房、共用楼梯及独立楼层 Prefab。新的三人分工和操作方法见 THREE_FLOOR_GUIDE.md；以下为最初的分工记录，新方案以该文档为准。
 
 三人分工
 A：Assets/Scenes/Building_Work.unity；资产放 Assets/Team/A_Building。
