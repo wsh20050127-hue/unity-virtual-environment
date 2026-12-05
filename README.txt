@@ -1,14 +1,22 @@
 Unity 虚拟环境小组作业
 
 当前状态
-本仓库是协作准备仓库，尚未加入 Unity 项目。
+CozyCafe 咖啡店项目，使用 Unity 6000.3.1f1 和 URP。
+当前只包含初始场景和协作结构，尚未制作咖啡店模型。
+
+三人分工
+A：Assets/Scenes/Building_Work.unity；资产放 Assets/Team/A_Building。
+B：Assets/Scenes/Seating_Work.unity；资产放 Assets/Team/B_Seating。
+C：Assets/Scenes/Counter_Work.unity；资产放 Assets/Team/C_Counter。
+Assets/Scenes/MainScene.unity 由指定成员负责整合。
+每人完成模型后保存为 Prefab，供整合场景引用。
+场景单位按 1 Unity unit = 1 米，建筑目标尺寸为宽 8 米、深 6 米、高 3 米。
 
 创建项目
-1. 全组确定并使用同一个 Unity Editor 版本和渲染管线。
-2. 由一名成员在 Unity Hub 创建项目。
-3. 将项目的 Assets、Packages、ProjectSettings 目录复制到本仓库根目录。
-4. 确认 Visible Meta Files 和 Force Text 设置。
-5. 提交并上传；其他成员拉取后，通过 Unity Hub 打开仓库根目录。
+1. 全组安装 Unity 6000.3.1f1。
+2. 克隆仓库，在 Unity Hub 选择 Add / Add project from disk，选择仓库根目录。
+3. 首次打开时等待包下载和资源导入。
+4. 打开自己负责的工作场景开始制作，开始前先录屏。
 
 日常协作
 1. 开始前先获取并拉取最新修改。
