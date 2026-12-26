@@ -19,16 +19,30 @@ public sealed class Floor2DiningService : MonoBehaviour
         public Transform arm;
         public GameObject cup;
         [NonSerialized] public Stage stage;
-        [NonSerialized] public float finishTime;
+        [NonSerialized] public float diningLeft;
         [NonSerialized] public Text sign;
     }
 
     public Table[] tables;
     public Transform counter;
     public Transform tray;
+    public enum RoundState { Ready, Playing, Won, TimedOut }
+    public RoundState State { get; private set; }
+    public int Level { get; private set; }
+    public float Remaining { get; private set; }
+    public int TotalStars { get; private set; }
+
+    static readonly string[] LevelNames = { "Morning service", "Lunch for two", "Afternoon rush" };
+    static readonly int[] Limits = { 60, 80, 90 };
+    const int MistakeCost = 5;
+    int Limit => Limits[Level - 1];
+    bool Final => Level == Limits.Length;
+    bool Finished => State == RoundState.Won || State == RoundState.TimedOut;
+    Floor2Hud hud;
+    int mistakes;
     Transform visitor;
     Camera view;
-    Text counterSign, status;
+    Text counterSign;
     int selected = -1;
     int cleared;
     bool triggerHeld, gripHeld;
@@ -43,9 +57,8 @@ public sealed class Floor2DiningService : MonoBehaviour
         foreach (var table in tables)
             table.sign = MakeSign(table.place, new Vector3(0, .95f, 0), 360, 86, .00235f);
         counterSign = MakeSign(counter, new Vector3(0, .85f, 0), 400, 86, .0026f);
-        status = MakeSign(transform, Vector3.zero, 940, 116, .001f);
-        status.transform.parent.gameObject.SetActive(false);
-        ResetShift();
+        hud = new Floor2Hud(transform);
+        BeginLevel(1);
     }
 
     // World-space signs remain visible to both eyes without a screen-space overlay.
@@ -71,19 +84,49 @@ public sealed class Floor2DiningService : MonoBehaviour
         return text;
     }
 
-    void ResetShift()
+    void BeginLevel(int level)
     {
+        Level = level;
+        if (level == 1) TotalStars = 0;
+        Remaining = Limit;
+        State = RoundState.Ready;
         selected = -1;
-        cleared = 0;
+        cleared = mistakes = 0;
+        noticeUntil = 0;
         tray.gameObject.SetActive(false);
         for (int i = 0; i < tables.Length; i++)
         {
             var table = tables[i];
             table.cup.SetActive(false);
             table.cup.transform.SetParent(table.place, false);
-            table.stage = i < 2 ? Stage.Calling : Stage.Waiting;
+            table.cup.transform.localPosition = Vector3.zero;
+            table.diningLeft = 0;
+            table.stage = i < Mathf.Min(Level, 2) ? Stage.Calling : Stage.Waiting;
+            table.sign.transform.parent.gameObject.SetActive(i < Level);
         }
-        Notify("Visit the calling guests to take orders");
+        counterSign.transform.parent.gameObject.SetActive(true);
+        hud.Begin(Level, LevelNames[level - 1]);
+    }
+
+    void AdvanceClock(float seconds)
+    {
+        Remaining = Mathf.Max(0, Remaining - seconds);
+        if (Remaining <= 0) EndLevel(false);
+    }
+
+    void EndLevel(bool won)
+    {
+        State = won ? RoundState.Won : RoundState.TimedOut;
+        int stars = !won ? 0 : mistakes > 0 ? 1 : Remaining >= Limit / 3f ? 3 : 2;
+        TotalStars += stars;
+        tray.gameObject.SetActive(false);
+        counterSign.transform.parent.gameObject.SetActive(false);
+        foreach (var table in tables)
+        {
+            table.sign.transform.parent.gameObject.SetActive(false);
+            table.arm.localRotation = Quaternion.Euler(-40, 0, -7);
+        }
+        hud.Result(won, Final, stars, TotalStars, mistakes, cleared, Level, Remaining);
     }
 
     void Notify(string text)
@@ -121,18 +164,33 @@ public sealed class Floor2DiningService : MonoBehaviour
         gripHeld = grip;
         Vector3 local = actor ? transform.InverseTransformPoint(actor.position) : Vector3.zero;
         bool inside = actor && local.y > -.25f && local.y < 2.6f && Mathf.Abs(local.x) < 4 && Mathf.Abs(local.z) < 3;
-        status.transform.parent.gameObject.SetActive(inside);
-        tray.gameObject.SetActive(inside && selected >= 0);
+        hud.Visible = inside;
+        tray.gameObject.SetActive(inside && !Finished && selected >= 0);
         if (!inside) return;
+
+        if (Finished)
+        {
+            if (!use) return;
+            BeginLevel(State == RoundState.TimedOut ? Level : Final ? 1 : Level + 1);
+            use = cycle = false;
+        }
+        if (State == RoundState.Playing)
+        {
+            AdvanceClock(Time.deltaTime);
+            if (Finished) return;
+        }
 
         int nearby = -1;
         float closest = 1.39f * 1.39f;
-        for (int i = 0; i < tables.Length; i++)
+        for (int i = 0; i < Level; i++)
         {
             Table table = tables[i];
-            if (table.stage == Stage.Dining && Time.time >= table.finishTime)
-                table.stage = Stage.Clear;
-            // A guest's cup can sit on the far side of the four-seat table.
+            if (table.stage == Stage.Dining)
+            {
+                table.diningLeft -= Time.deltaTime;
+                if (table.diningLeft <= 0) table.stage = Stage.Clear;
+            }
+            if (table.stage == Stage.Waiting) continue;
             float distance = DistanceSquared(actor.position, table.place.parent.position);
             if (distance < closest)
             {
@@ -142,7 +200,10 @@ public sealed class Floor2DiningService : MonoBehaviour
         }
         bool atCounter = DistanceSquared(actor.position, counter.position) < closest;
         if (cycle && selected >= 0 && tables[selected].stage == Stage.OnTray)
+        {
             SelectNext();
+            noticeUntil = 0;
+        }
         if (use)
         {
             if (atCounter) UseCounter();
@@ -150,8 +211,8 @@ public sealed class Floor2DiningService : MonoBehaviour
             else Notify("Move closer to a table or the service counter");
         }
         RefreshSigns(nearby, atCounter, xr);
-        tray.gameObject.SetActive(selected >= 0);
-        if (selected >= 0)
+        tray.gameObject.SetActive(!Finished && selected >= 0);
+        if (!Finished && selected >= 0)
         {
             tray.position = actor.TransformPoint(xr ? new Vector3(.12f, -.31f, .56f) : new Vector3(0, 1, .43f));
             tray.rotation = Quaternion.Euler(0, actor.eulerAngles.y, 0);
@@ -178,11 +239,6 @@ public sealed class Floor2DiningService : MonoBehaviour
 
     void UseCounter()
     {
-        if (cleared == tables.Length)
-        {
-            ResetShift();
-            return;
-        }
         if (selected >= 0 && tables[selected].stage == Stage.Collected)
         {
             Table dirty = tables[selected];
@@ -190,7 +246,8 @@ public sealed class Floor2DiningService : MonoBehaviour
             dirty.stage = Stage.Done;
             selected = -1;
             cleared++;
-            Notify(cleared == tables.Length ? "Shift complete!  All tables cleared" : "Returned dishes for " + dirty.number);
+            if (cleared == Level) EndLevel(true);
+            else Notify("Returned dishes for " + dirty.number);
             return;
         }
         foreach (Table table in tables)
@@ -222,21 +279,24 @@ public sealed class Floor2DiningService : MonoBehaviour
         switch (table.stage)
         {
             case Stage.Calling:
+                State = RoundState.Playing;
                 table.stage = Stage.Ordered;
                 Notify("Order taken  /  " + table.number + "  " + table.drink);
                 return;
             case Stage.OnTray:
                 if (tables[selected] != table)
                 {
-                    Notify("Wrong table  /  Selected drink is for " + tables[selected].number);
+                    mistakes++;
+                    AdvanceClock(MistakeCost);
+                    Notify($"Wrong table   -{MistakeCost}s    /    Drink for {tables[selected].number}");
                     return;
                 }
                 table.cup.transform.SetParent(table.place, false);
                 table.cup.transform.localPosition = Vector3.zero;
                 table.stage = Stage.Dining;
-                table.finishTime = Time.time + 6;
+                table.diningLeft = 6;
                 SelectNext();
-                var next = Array.Find(tables, t => t.stage == Stage.Waiting);
+                var next = Final ? Array.Find(tables, t => t.stage == Stage.Waiting) : null;
                 if (next != null) next.stage = Stage.Calling;
                 Notify("Served " + table.number + (next != null ? "  /  New call at " + next.number : ""));
                 return;
@@ -260,7 +320,7 @@ public sealed class Floor2DiningService : MonoBehaviour
             case Stage.Calling: return "Take order";
             case Stage.Ordered: return "Pick up at counter";
             case Stage.OnTray: return "Serve " + table.drink;
-            case Stage.Dining: return "Enjoying coffee";
+            case Stage.Dining: return "Dining   " + Mathf.CeilToInt(table.diningLeft) + "s";
             case Stage.Clear: return "Clear table";
             case Stage.Collected: return "Return dishes";
             case Stage.Done: return "Clean";
@@ -270,11 +330,11 @@ public sealed class Floor2DiningService : MonoBehaviour
 
     void RefreshSigns(int nearby, bool atCounter, bool xr)
     {
+        if (Finished) return;
         string action = xr ? "Trigger" : "[E]";
         string change = xr ? "Grip" : "[F]";
         bool dirty = selected >= 0 && tables[selected].stage == Stage.Collected;
-        bool complete = cleared == tables.Length;
-        string desk = complete ? "Restart shift" : dirty ? "Return dishes" : "Pick up orders";
+        string desk = dirty ? "Return dishes" : "Pick up orders";
         counterSign.text = "SERVICE\n" + desk;
         counterSign.transform.parent.rotation = view.transform.rotation;
         int drinks = 0;
@@ -289,33 +349,43 @@ public sealed class Floor2DiningService : MonoBehaviour
             panel.rotation = view.transform.rotation;
             panel.GetComponent<Image>().color = calling || clear ? Copper : Pine;
         }
-        string task = "Visit a table or the service counter";
-        if (atCounter) task = action + "  " + desk;
+        string goal;
+        if (dirty) goal = "Return dishes to the counter";
+        else if (selected >= 0)
+        {
+            Table order = tables[selected];
+            goal = $"Tray    {order.number}   /   {order.drink}" + (drinks > 1 ? $"      {change} Switch" : "");
+        }
+        else if (State == RoundState.Ready) goal = "First order starts the clock    /    Wrong table -5s";
+        else goal = "Serve every guest and return the dishes";
+
+        string task = NextAction();
+        if (atCounter && (dirty || Array.Exists(tables, t => t.stage == Stage.Ordered)))
+            task = action + "  " + desk;
         else if (nearby >= 0)
         {
             Table table = tables[nearby];
-            task = action + "  " + table.number + "  /  " + TableStatus(table);
+            if (table.stage == Stage.Calling || table.stage == Stage.OnTray || table.stage == Stage.Clear)
+                task = action + "  " + table.number + "  /  " + TableStatus(table);
         }
-        string line = "FLOOR 2    " + cleared + "/" + tables.Length + " clean";
-        if (complete) line += "     Shift complete";
-        if (dirty) line += "     Return dishes";
-        else if (selected >= 0)
-        {
-            line += "     " + tables[selected].number + "  " + tables[selected].drink;
-            if (drinks > 1) line += "     " + change + "  Switch";
-        }
-        status.text = line + "\n" + (Time.time < noticeUntil ? notice : task);
+        hud.Show(Remaining, Limit, cleared, Level, State == RoundState.Ready, goal,
+            Time.time < noticeUntil ? notice : task);
+    }
+
+    string NextAction()
+    {
+        if (selected >= 0) return tables[selected].stage == Stage.Collected
+            ? "Walk to PICK UP" : "Deliver to table " + tables[selected].number;
+        var call = Array.Find(tables, t => t.stage == Stage.Calling);
+        if (call != null) return "Take order at table " + call.number;
+        if (Array.Exists(tables, t => t.stage == Stage.Ordered)) return "Collect drinks at PICK UP";
+        var clear = Array.Find(tables, t => t.stage == Stage.Clear);
+        if (clear != null) return "Clear table " + clear.number;
+        return "Wait for the guests to finish";
     }
 
     void LateUpdate()
     {
-        if (!view || !status || !status.isActiveAndEnabled) return;
-        var panel = status.transform.parent;
-        bool xr = XRSettings.isDeviceActive;
-        float depth = Mathf.Max(.65f, view.nearClipPlane + .08f);
-        float halfHeight = depth * Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad);
-        panel.position = view.transform.TransformPoint(0, -halfHeight * (xr ? .47f : .76f), depth);
-        panel.rotation = view.transform.rotation;
-        panel.localScale = Vector3.one * halfHeight * Mathf.Min(xr ? .00125f : .002f, view.aspect * .00195f);
+        if (view && hud != null) hud.Follow(view);
     }
 }
