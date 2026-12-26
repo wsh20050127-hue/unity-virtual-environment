@@ -40,7 +40,7 @@ public sealed class Floor2DiningService : MonoBehaviour
     bool Finished => State == RoundState.Won || State == RoundState.TimedOut;
     Floor2Hud hud;
     int mistakes;
-    Transform visitor;
+    CafeThirdPersonTour visitor;
     Camera view;
     Text counterSign;
     int selected = -1;
@@ -145,17 +145,18 @@ public sealed class Floor2DiningService : MonoBehaviour
 
     static readonly XRNode[] Hands = { XRNode.LeftHand, XRNode.RightHand };
 
+    void OnDisable()
+    {
+        if (visitor) visitor.HideSilhouette = false;
+    }
+
     void Update()
     {
         bool xr = XRSettings.isDeviceActive;
         if (!view) view = Camera.main;
         if (!view) return;
-        if (!xr && !visitor)
-        {
-            var tour = FindAnyObjectByType<CafeThirdPersonTour>();
-            if (tour) visitor = tour.transform;
-        }
-        var actor = xr ? view.transform : visitor;
+        if (!xr && !visitor) visitor = FindAnyObjectByType<CafeThirdPersonTour>();
+        var actor = xr ? view.transform : visitor ? visitor.transform : null;
         bool trigger = xr && Pressed(UnityEngine.XR.CommonUsages.triggerButton);
         bool grip = xr && Pressed(UnityEngine.XR.CommonUsages.gripButton);
         bool use = xr ? trigger && !triggerHeld : Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
@@ -164,6 +165,7 @@ public sealed class Floor2DiningService : MonoBehaviour
         gripHeld = grip;
         Vector3 local = actor ? transform.InverseTransformPoint(actor.position) : Vector3.zero;
         bool inside = actor && local.y > -.25f && local.y < 2.6f && Mathf.Abs(local.x) < 4 && Mathf.Abs(local.z) < 3;
+        if (visitor) visitor.HideSilhouette = inside && !xr;
         hud.Visible = inside;
         tray.gameObject.SetActive(inside && !Finished && selected >= 0);
         if (!inside) return;

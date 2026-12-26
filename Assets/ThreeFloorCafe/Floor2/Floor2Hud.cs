@@ -118,8 +118,7 @@ internal sealed class Floor2Hud
         stars.Display(rating, Gold);
         summary.text = $"{count}/{target} clean      {ClockText(seconds)} left      Mistakes: {errors}";
         detail.text = !won ? "Retry this level. Earlier stars are safe."
-            : final ? $"Floor 2 total     {total} / 9 stars"
-            : $"Stars earned     {rating} / 3      |      Total     {total} / 9";
+            : $"Level {target}     {rating} / 3 stars      |      Floor 2 total     {total} / 9";
         string key = XRSettings.isDeviceActive ? "Trigger" : "[E]";
         advance.text = key + "    " + (!won ? "Retry level " + target : final ? "Play again" : "Start level " + (target + 1));
     }

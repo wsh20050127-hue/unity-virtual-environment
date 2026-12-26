@@ -7,6 +7,7 @@ public class CafeThirdPersonTour : MonoBehaviour
     CharacterController controller;
     Camera view;
     Renderer silhouette;
+    public bool HideSilhouette { get; set; }
     float yaw, pitch = 18, gravity;
     Vector3 spawn;
     bool showHelp = true;
@@ -67,8 +68,8 @@ public class CafeThirdPersonTour : MonoBehaviour
         float distance=2.3f;
         foreach (var hit in Physics.SphereCastAll(target,.12f,offset,distance,~0,QueryTriggerInteraction.Ignore))
             if (!hit.transform.IsChildOf(transform)) distance = Mathf.Min(distance, Mathf.Max(.35f,hit.distance-.12f));
-        // Keep the room visible when a wall pushes the camera into the player.
-        silhouette.forceRenderingOff = distance < 1.65f;
+        // Only the placeholder mesh is hidden. Keep the controller and tray independent.
+        silhouette.forceRenderingOff = HideSilhouette || distance < 1.65f;
         view.transform.position=target+offset*distance;
         view.transform.LookAt(target);
     }

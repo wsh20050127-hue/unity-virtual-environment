@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // Draw stars directly, independent of the system font's symbol coverage.
+[RequireComponent(typeof(CanvasRenderer))]
 public sealed class Floor2Stars : MaskableGraphic
 {
     int earned;
