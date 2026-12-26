@@ -6,14 +6,18 @@ public class CafeThirdPersonTour : MonoBehaviour
 {
     CharacterController controller;
     Camera view;
+    Renderer silhouette;
     float yaw, pitch = 18, gravity;
     Vector3 spawn;
     bool showHelp = true;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Install()
     {
+        if (UnityEngine.XR.XRSettings.isDeviceActive || FindAnyObjectByType<CafeThirdPersonTour>()) return;
         var floor = GameObject.Find("Floor3");
-        if (!floor || FindFirstObjectByType<CafeThirdPersonTour>()) return;
+        // The Floor2 work scene can be played independently of the full building.
+        if (!floor) floor = GameObject.Find("Floor2");
+        if (!floor) return;
         var visitor = new GameObject("Third Person Visitor");
         visitor.transform.position = floor.transform.TransformPoint(new Vector3(0, .1f, -1.8f));
         visitor.AddComponent<CafeThirdPersonTour>();
@@ -31,7 +35,9 @@ public class CafeThirdPersonTour : MonoBehaviour
         body.transform.localScale = new Vector3(.48f, .875f, .48f);
         Destroy(body.GetComponent<Collider>());
         var mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-        mat.color = new Color(.15f,.4f,.8f); body.GetComponent<Renderer>().material = mat;
+        mat.color = new Color(.15f,.4f,.8f);
+        silhouette = body.GetComponent<Renderer>();
+        silhouette.material = mat;
         view = Camera.main;
         if (!view) view = new GameObject("Tour Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
         view.fieldOfView = 65;
@@ -61,6 +67,8 @@ public class CafeThirdPersonTour : MonoBehaviour
         float distance=2.3f;
         foreach (var hit in Physics.SphereCastAll(target,.12f,offset,distance,~0,QueryTriggerInteraction.Ignore))
             if (!hit.transform.IsChildOf(transform)) distance = Mathf.Min(distance, Mathf.Max(.35f,hit.distance-.12f));
+        // Keep the room visible when a wall pushes the camera into the player.
+        silhouette.forceRenderingOff = distance < 1.65f;
         view.transform.position=target+offset*distance;
         view.transform.LookAt(target);
     }

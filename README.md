@@ -1,15 +1,27 @@
 # CozyCafe — 三层咖啡馆小组项目
 
-使用 **Unity 6000.3.1f1（Unity 6.3 LTS）与 URP** 制作的三层空房。三位成员各负责一层，使用独立 Prefab 制作家具、吧台及装饰，再通过主场景整合。
+使用 **Unity 6000.3.1f1（Unity 6.3 LTS）与 URP** 制作的三层咖啡馆。此分支在三楼服务版本上加入了二楼用餐区。各层使用独立 Prefab，通过主场景整合。
 
 ![三层建筑外观](Preview/ThreeFloor_Exterior.png)
 
 ## 打开项目
 
-1. 在 GitHub Desktop 克隆本仓库，切换至 `main` 并拉取最新提交。
+1. 在 GitHub Desktop 克隆本仓库，切换至 `codex/floor2-dining-service` 并拉取最新提交。
 2. 在 Unity Hub 选择 **Add → Add project from disk**，选中包含 `Assets`、`Packages` 和 `ProjectSettings` 的项目根目录。
 3. 使用 **Unity 6000.3.1f1** 打开，等待依赖和资源导入完成。
 4. 在 Project 面板双击 **`Assets/Scenes/MainScene.unity`** 查看整栋建筑。新建的 `Untitled` 场景不包含模型。
+
+## 二楼用餐区试玩
+
+![二楼卡座、四人桌和取餐柜台的 Unity 剖视图](Preview/Floor2_Dining.png)
+
+打开 `Assets/ThreeFloorCafe/Floor2/Floor2_Work.unity` 并点击 Play 可直接从二楼开始。在主场景中，玩家从三楼出发，沿共用楼梯下到二楼。桌椅、卡座和吊灯来自 [Cafe Loft 二楼工程](https://github.com/wsh20050127-hue/cafe-loft-second-floor)。
+
+1. 用 WASD 移动，按住鼠标右键转动视角。走到举手的 201 和 202 桌旁，分别按 E 接单。
+2. 到右侧 PICK UP 柜台按 E 领取饮品。按 F 切换托盘上的订单，按桌号送达后按 E。送错桌可以重试。
+3. 第一杯送达后，203 桌会呼叫。接单后再到柜台取餐。顾客喝完后，在桌旁按 E 收走杯盘，再到柜台按 E 归还。三桌清理完毕后，在柜台按 E 可重新开始。
+
+启用 XR 时，二楼服务操作对应手柄扳机和握把键。整栋楼的头显移动和设备打包仍需要小组配置并实测。
 
 ## 三人分工
 
@@ -38,7 +50,7 @@
 - 三层地面世界坐标分别为 **Y=0、3.2、6.4 米**。楼层 Prefab 内部地面局部坐标均为 Y=0；不要移动或缩放楼层根对象。
 - 右侧共用双跑楼梯每层 20 级，踏步宽 1.2 米、深 0.36 米、高 0.16 米。
 - 一楼正门位于前方，每层右前方通往楼梯；装修时保持通道畅通。
-- 当前房间内部为空，包含墙面、窗户、地板、屋顶及共用楼梯，尚未配置玩家移动或 VR 控制器。
+- 二楼用餐区和三楼服务区共用楼梯。下方建筑预览展示的是装修前的结构。
 
 ## 预览与验证
 
